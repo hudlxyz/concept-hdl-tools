@@ -1,0 +1,19 @@
+!=====================================================================
+! run_from_file.scr - Concept HDL command script
+! Description: Loads Tcl script and renames signals from mapping file
+!
+! Usage in schematic window command line:
+!   script F:/concept-hdl-tools/run_from_file.scr
+!
+! Mapping file path can be edited below.
+! Mapping file format (mapping.txt):
+!   DATA_IN   DATA_INPUT
+!   CLK_OLD   CLK_NEW
+!=====================================================================
+
+! Step 1: Load the Tcl script
+tcl source {F:/concept-hdl-tools/rename_page_nets.tcl}
+
+! Step 2: Execute rename from mapping file
+! Edit the path below to point to your mapping file
+tcl rename_page_nets_from_file {F:/concept-hdl-tools/mapping.txt}

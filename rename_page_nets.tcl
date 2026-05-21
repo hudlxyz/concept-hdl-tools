@@ -1,100 +1,105 @@
 ###############################################################################
 #
-# 文件名: rename_page_nets.tcl
-# 适用: Cadence Allegro Design Entry HDL (Concept HDL) 16.6
-# 功能: 将当前原理图页面中指定网络的信号名从旧名称批量改为新名称
-#       注意：修改的是当前页面的 net 信号名（wire上的label），不是全局信号定义
+# File: rename_page_nets.tcl
+# Target: Cadence Allegro Design Entry HDL (Concept HDL) 16.6
+# Description: Batch rename net signal names on the current schematic page
+#              NOTE: Only modifies wire labels on the current page, NOT the
+#              global signal definitions.
 #
-# 使用方法:
-#   方法一：在 Concept HDL 命令窗口输入
+# Usage:
+#   Method 1: In Concept HDL command window, type:
 #     source rename_page_nets.tcl
-#     rename_page_nets {{旧信号1 新信号1} {旧信号2 新信号2} ...}
+#     rename_page_nets {{OLD_SIG1 NEW_SIG1} {OLD_SIG2 NEW_SIG2} ...}
 #
-#   方法二：通过映射文件
+#   Method 2: Load from mapping file
 #     source rename_page_nets.tcl
 #     rename_page_nets_from_file "mapping.txt"
 #
-#   映射文件格式（每行一对，空格或Tab分隔）:
-#    旧信号名  新信号名
-#    DATA_IN   DATA_INPUT
-#    CLK_OLD   CLK_NEW
+#   Mapping file format (space or TAB separated):
+#    OLD_NAME   NEW_NAME
+#    DATA_IN    DATA_INPUT
+#    CLK_OLD    CLK_NEW
+#
+#   Method 3: Interactive input
+#     source rename_page_nets.tcl
+#     rename_page_nets_interactive
 #
 ###############################################################################
 
 #==========================================================
-# 核心函数：重命名当前页面的 net 信号名
-# 参数：
-#   mapping_list - 列表，每对为 {旧信号名 新信号名}
-#   例如: {{DATA_IN DATA_INPUT} {CLK_OLD CLK_NEW}}
-# 返回值：
-#   成功修改的个数
+# Core function: Rename net signal names on current page
+# Parameters:
+#   mapping_list - list of pairs {old_name new_name}
+#   e.g. {{DATA_IN DATA_INPUT} {CLK_OLD CLK_NEW}}
+# Returns:
+#   Number of successfully renamed nets
 #==========================================================
 proc rename_page_nets {mapping_list} {
     set mod_count 0
-    
-    # 检查参数
+
+    # Validate parameters
     if {[llength $mapping_list] == 0} {
-        puts "错误：信号名映射列表为空！"
-        puts "用法：rename_page_nets {{旧信号1 新信号1} {旧信号2 新信号2} ...}"
+        puts "ERROR: Signal name mapping list is empty!"
+        puts "Usage: rename_page_nets {{OLD1 NEW1} {OLD2 NEW2} ...}"
         return 0
     }
-    
-    # 检查是否有打开的 design
+
+    # Check if a design is open
     if {[catch {dbOpenDesign "" 0} design_id]} {
-        puts "错误：无法获取当前设计，请确认已打开一个原理图设计。"
+        puts "ERROR: Cannot open current design. Please make sure a schematic is open."
         return 0
     }
-    
-    # 获取当前 page
+
+    # Get current page
     set page_id [dbGetCurrentPage]
     if {$page_id == 0} {
-        puts "错误：无法获取当前页面，请确认已打开原理图页面。"
+        puts "ERROR: Cannot get current page. Please make sure a schematic page is open."
         dbCloseDesign $design_id
         return 0
     }
-    
+
     puts "=========================================="
-    puts "当前页面: [dbGetPageName $page_id]"
-    puts "开始遍历当前页面的所有 nets，查找匹配的信号名..."
+    puts "Current page: [dbGetPageName $page_id]"
+    puts "Searching all nets on current page for matching signal names..."
     puts "=========================================="
-    
-    # 遍历当前页面的所有 nets
+
+    # Iterate through all nets on the page
     set net_id [dbGetFirstNet $page_id]
     set found_any 0
-    
+
     while {$net_id != 0} {
-        # 获取 net 显示的信号名（用户指定的名称，不是内部网络名）
+        # Get the net's displayed signal name (user-assigned name, not internal net name)
         set signal_name [dbGetNetSignalName $net_id]
-        
-        # 如果信号名不为空，检查是否在映射列表中
+
+        # If signal name is not empty, check if it's in the mapping list
         if {[string length $signal_name] > 0} {
             foreach pair $mapping_list {
                 set old_name [lindex $pair 0]
                 set new_name [lindex $pair 1]
-                
+
                 if {$signal_name == $old_name} {
-                    # 找到匹配，执行重命名
+                    # Found a match, perform rename
                     set ret [catch {dbSetNetSignalName $net_id $new_name} err_msg]
-                    
+
                     if {$ret == 0} {
                         incr mod_count
                         set found_any 1
-                        puts "  [format "✓  #%-3d: %-25s -> %s" $mod_count $signal_name $new_name]"
+                        puts "  [format "OK #%-3d: %-25s -> %s" $mod_count $signal_name $new_name]"
                     } else {
-                        puts "  [format "✗  失败: %-25s -> %s (错误: %s)" $signal_name $new_name $err_msg]"
+                        puts "  [format "FAILED: %-25s -> %s (error: %s)" $signal_name $new_name $err_msg]"
                     }
                     break
                 }
             }
         }
-        
+
         set net_id [dbGetNextNet $net_id]
     }
-    
+
     if {$found_any == 0} {
-        puts "未在当前页面找到与映射列表匹配的信号名。"
-        puts "当前页面中已有的信号名列表："
-        # 重新遍历一次，列出所有信号名供参考
+        puts "No matching signal names found on current page."
+        puts "Existing signal names on this page:"
+        # Re-iterate to list all signal names for reference
         set net_id [dbGetFirstNet $page_id]
         while {$net_id != 0} {
             set sn [dbGetNetSignalName $net_id]
@@ -104,153 +109,154 @@ proc rename_page_nets {mapping_list} {
             set net_id [dbGetNextNet $net_id]
         }
     }
-    
+
     puts "=========================================="
-    puts "操作完成！共成功修改 $mod_count 个 net 信号名。"
+    puts "Done! Successfully renamed $mod_count net signal name(s)."
     puts "=========================================="
-    
+
     dbCloseDesign $design_id
     return $mod_count
 }
 
 
 #==========================================================
-# 辅助函数：从映射文件读取名称对并执行重命名
-# 参数：
-#   filename - 映射文件路径（绝对路径或相对路径）
+# Helper function: Read mapping pairs from file and execute rename
+# Parameters:
+#   filename - path to mapping file (absolute or relative)
 #==========================================================
 proc rename_page_nets_from_file {filename} {
-    # 检查文件是否存在
+    # Check if file exists
     if {![file exists $filename]} {
-        puts "错误：文件 '$filename' 不存在！"
+        puts "ERROR: File '$filename' does not exist!"
         return 0
     }
-    
-    # 打开文件
+
+    # Open file
     if {[catch {open $filename r} fp]} {
-        puts "错误：无法打开文件 '$filename'！"
+        puts "ERROR: Cannot open file '$filename'!"
         return 0
     }
-    
+
     set mapping_list {}
     set line_num 0
-    
+
     while {[gets $fp line] >= 0} {
         incr line_num
-        
-        # 去掉首尾空格
+
+        # Trim leading/trailing whitespace
         set line [string trim $line]
-        
-        # 跳过空行和注释行（以 # 或 ; 开头）
+
+        # Skip empty lines and comment lines (starting with # or ;)
         if {[string length $line] == 0} {continue}
         if {[string match {#*} $line]} {continue}
         if {[string match {;*} $line]} {continue}
-        
-        # 按空格或Tab分割
+
+        # Split by whitespace
         set parts [regexp -all -inline {\S+} $line]
         set part_count [llength $parts]
-        
+
         if {$part_count == 2} {
             set old_name [lindex $parts 0]
             set new_name [lindex $parts 1]
             lappend mapping_list [list $old_name $new_name]
         } elseif {$part_count > 2} {
-            puts "警告：第 $line_num 行包含多余字段，已跳过: $line"
+            puts "WARNING: Line $line_num has extra fields, skipped: $line"
         } else {
-            puts "警告：第 $line_num 行格式无效（需要「旧信号名 新信号名」），已跳过: $line"
+            puts "WARNING: Line $line_num invalid format (needs OLD_NAME NEW_NAME), skipped: $line"
         }
     }
-    
+
     close $fp
-    
+
     if {[llength $mapping_list] == 0} {
-        puts "错误：文件中未找到有效的信号名映射对！"
-        puts "每行格式：旧信号名 新信号名"
+        puts "ERROR: No valid signal name mapping pairs found in file!"
+        puts "Format per line: OLD_NAME NEW_NAME"
         return 0
     }
-    
-    puts "从文件 '$filename' 读取了 [llength $mapping_list] 个映射对："
+
+    puts "Loaded [llength $mapping_list] mapping pair(s) from '$filename':"
     foreach pair $mapping_list {
         puts "  [lindex $pair 0] -> [lindex $pair 1]"
     }
-    
-    # 调用核心函数执行重命名
+
+    # Call core function
     return [rename_page_nets $mapping_list]
 }
 
 
 #==========================================================
-# 交互模式：手动输入映射对
+# Interactive mode: Manually input mapping pairs
 #==========================================================
 proc rename_page_nets_interactive {} {
     puts ""
     puts "=========================================="
-    puts "交互式信号名替换（输入空行结束）"
+    puts "Interactive signal name replacement"
+    puts "(Enter empty line to finish)"
     puts "=========================================="
-    
+
     set mapping_list {}
-    
+
     while {1} {
-        puts -nonewline "请输入「旧信号名 新信号名」（直接回车结束输入）: "
+        puts -nonewline "Enter OLD_NAME NEW_NAME (Enter to finish): "
         flush stdout
         set input [gets stdin]
         set input [string trim $input]
-        
+
         if {[string length $input] == 0} {
             break
         }
-        
+
         set parts [regexp -all -inline {\S+} $input]
         if {[llength $parts] == 2} {
             set old_name [lindex $parts 0]
             set new_name [lindex $parts 1]
             lappend mapping_list [list $old_name $new_name]
-            puts "  已添加：$old_name -> $new_name"
+            puts "  Added: $old_name -> $new_name"
         } else {
-            puts "  格式错误，请用空格分隔 旧信号名 和 新信号名。"
+            puts "  Invalid format. Use: OLD_NAME NEW_NAME (space separated)"
         }
     }
-    
+
     if {[llength $mapping_list] == 0} {
-        puts "未输入任何映射对，操作取消。"
+        puts "No mapping pairs entered, cancelled."
         return 0
     }
-    
-    puts "共计 [llength $mapping_list] 个映射对，开始执行..."
+
+    puts "Total [llength $mapping_list] pair(s). Executing..."
     return [rename_page_nets $mapping_list]
 }
 
 
 #==========================================================
-# 帮助信息
+# Help information
 #==========================================================
 proc rename_page_nets_help {} {
     puts ""
     puts "======================================================================"
-    puts " Cadence Concept HDL 16.6 - 原理图当前页面网络信号名批量修改工具"
+    puts " Cadence Concept HDL 16.6 - Batch rename net signal names on current page"
     puts "======================================================================"
-    puts "功能：将当前原理图页面中的 net 信号名从旧名称批量修改为新名称。"
-    puts "      修改的是页面中 wire 上显示的信号 label，而非全局信号定义。"
+    puts "Description: Rename net signal names on the current schematic page"
+    puts "             from old names to new names (wire labels only)."
     puts ""
-    puts "使用方法："
+    puts "Usage:"
     puts ""
-    puts "  # 1) 在 Concept HDL 命令窗口中："
-    puts "  > source rename_page_nets.tcl"
+    puts "  1) Load the script:"
+    puts "     > source rename_page_nets.tcl"
     puts ""
-    puts "  # 2) 直接传入映射列表："
-    puts "  > rename_page_nets {{DATA_IN DATA_INPUT} {CLK_OLD CLK_NEW}}"
+    puts "  2) Direct mapping list:"
+    puts "     > rename_page_nets {{DATA_IN DATA_INPUT} {CLK_OLD CLK_NEW}}"
     puts ""
-    puts "  # 3) 从映射文件读取："
-    puts "  > rename_page_nets_from_file \"C:/mapping.txt\""
+    puts "  3) Load from mapping file:"
+    puts "     > rename_page_nets_from_file \"C:/mapping.txt\""
     puts ""
-    puts "  # 4) 交互式输入："
-    puts "  > rename_page_nets_interactive"
+    puts "  4) Interactive input:"
+    puts "     > rename_page_nets_interactive"
     puts ""
-    puts "  # 5) 查看帮助："
-    puts "  > rename_page_nets_help"
+    puts "  5) Show this help:"
+    puts "     > rename_page_nets_help"
     puts ""
-    puts "映射文件格式 (mapping.txt)："
-    puts "  # 这是注释行"
+    puts "Mapping file format (mapping.txt):"
+    puts "  # comment line"
     puts "  DATA_IN   DATA_INPUT"
     puts "  CLK_OLD   CLK_NEW"
     puts "  RST_N     RESET_N"
@@ -259,10 +265,10 @@ proc rename_page_nets_help {} {
 }
 
 
-# 加载时显示提示
+# Load message
 puts ""
 puts "----------------------------------------------------------------------"
-puts " rename_page_nets.tcl 已加载"
-puts " 输入 rename_page_nets_help  查看帮助"
+puts " rename_page_nets.tcl loaded"
+puts " Type rename_page_nets_help for help"
 puts "----------------------------------------------------------------------"
 puts ""

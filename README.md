@@ -1,6 +1,13 @@
 # Cadence Concept HDL 原理图脚本工具集
 
+[![GitHub](https://img.shields.io/badge/GitHub-hudlxyz%2Fconcept--hdl--tools-blue?logo=github)](https://github.com/hudlxyz/concept-hdl-tools)
+
 Cadence Allegro Design Entry HDL (Concept HDL) 16.6 原理图自动化脚本集合。
+
+## 项目地址
+
+- **GitHub**: [https://github.com/hudlxyz/concept-hdl-tools](https://github.com/hudlxyz/concept-hdl-tools)
+- **克隆**: `git clone https://github.com/hudlxyz/concept-hdl-tools.git`
 
 ## 工具列表
 
